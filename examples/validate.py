@@ -627,7 +627,11 @@ def build_workspace(example_dir: Path, subagent_model: str | None = None) -> Pat
     """
     ws = Path(tempfile.mkdtemp(prefix="council-ws-"))
     try:
-        shutil.copytree(CLAUDE_DIR, ws / ".claude", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.lock"))
+        # skills/ holds maintainer workflows (.claude/skills/), not part of the council; leaving them
+        # out keeps them from appearing in the model's context during a scored run.
+        shutil.copytree(
+            CLAUDE_DIR, ws / ".claude", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.lock", "skills")
+        )
         commands = ws / ".claude" / "commands"
         (commands / "council.md").rename(commands / f"{HARNESS_COMMAND}.md")
         if subagent_model:
@@ -2449,8 +2453,8 @@ def self_test() -> bool:
         ok = False
 
     print(
-        "Self-test 16: isolated workspace -- fixtures and renamed command land in a temp copy, the repo's own "
-        "context/ is untouched, --subagent-model rewrites only the copy, and cleanup removes it..."
+        "Self-test 16: isolated workspace -- fixtures and renamed command land in a temp copy without skills/, "
+        "the repo's own context/ is untouched, --subagent-model rewrites only the copy, and cleanup removes it..."
     )
     repo_context = REPO_ROOT / "context"
 
@@ -2468,6 +2472,7 @@ def self_test() -> bool:
             and not (ws / ".claude" / "commands" / "council.md").exists()
             and (ws / ".claude" / "hooks" / "jurisdiction_gate.py").is_file()
             and (ws / ".claude" / "settings.json").is_file()
+            and not (ws / ".claude" / "skills").exists()
             and any((ws / "context" / "finance").iterdir())
             and "model: sonnet" in (ws / ".claude" / "agents" / "cfo-agent.md").read_text(encoding="utf-8")
             and snapshot() == before
